@@ -1,0 +1,5 @@
+app/node_modules/
+app/dist/
+contracts/cache/
+contracts/out/
+stylus/target/
