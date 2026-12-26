@@ -134,3 +134,16 @@ npm run build
 2. **Multi-Asset ERC-20 & USDG Settlement:** Extend the native-ETH escrow accounting to arbitrary ERC-20 pairs (e.g., WETH/USDG, ARB/USDG) with Permit2 single-transaction commits.
 3. **Timeboost & Encrypted Mempool Integration:** Pair commit–reveal batches with Arbitrum Timeboost express-lane auctions and threshold-encrypted intent relays to explore reveal latency and ordering risks.
 4. **Formal Extraction Audit:** Bridge the Lean 4 conservation proofs directly to bytecode-level equivalence checks for the Arbitrum One mainnet launch.
+
+---
+
+## Live Robinhood Chain Testnet (Chain ID `46630`) Deployment
+
+| Step | Details | Explorer |
+|---|---|---|
+| **Contract** | `StylusShieldVault` | [`0x75894cf9Ea7dd1e511B392664623E06a921B3F9d`](https://explorer.testnet.chain.robinhood.com/address/0x75894cf9Ea7dd1e511B392664623E06a921B3F9d) |
+| **Deploy TX** | Solidity `0.8.24` (`--optimize-runs 200`) | [`0x0aa2fae0...1b25c59`](https://explorer.testnet.chain.robinhood.com/tx/0x0aa2fae0839c0a55e4df2717a32916f8d49d092bb60d38e8915e0244d1b25c59) |
+| **`createBatch` TX** | Batch `#1` (7d commit / 1d reveal), block `169371367` | [`0x2967e640...1ee7986`](https://explorer.testnet.chain.robinhood.com/tx/0x2967e640080fbf5bff3fc852791a3933b9a68a41c4cf39e39c46ab33b1ee7986) |
+| **`commitIntent` TX** | `0.0005 ETH` sealed intent, block `169371385` | [`0xfbcc2122...5574f3`](https://explorer.testnet.chain.robinhood.com/tx/0xfbcc212290aa95b898e0205e70153ed1750fc4bc8416ad9656d73c30ff5574f3) |
+
+Full deployment metadata lives in [`deployments/robinhood-testnet-46630.json`](deployments/robinhood-testnet-46630.json).
