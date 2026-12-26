@@ -3,3 +3,7 @@ app/dist/
 contracts/cache/
 contracts/out/
 stylus/target/
+
+sdk/node_modules/
+sdk/dist/
+sdk/*.tgz

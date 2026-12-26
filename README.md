@@ -1,12 +1,16 @@
 # StylusShield
 
-**Arbitrum Stylus (Rust/WASM) + Solidity Hybrid MEV-Shielded Batch Intent Clearing Engine**
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Run_the_15s_walkthrough-1686cf)](https://mahofmahof.github.io/stylus-shield/)
+
+**Seal trades first. Clear the batch at one shared price.** StylusShield combines a Solidity commit–reveal escrow vault with a Rust/WASM matching engine for Arbitrum Stylus. It is designed to reduce order-information leakage and prevent price stepping within a batch.
 
 Built for the **Arbitrum Open House São Paulo: Online Buildathon**.
 
-StylusShield eliminates sandwich attacks and within-batch price stepping by sealing trader intents in a commit–reveal Solidity escrow vault and delegating $O(N \log N)$ uniform-price batch clearing and 256-bit pro-rata allocation math to an Arbitrum Stylus Rust/WASM engine, backed by machine-checked Lean 4 formal proofs.
+## Judge Guide (60 seconds)
 
----
+1. **0–15s:** Open the [live demo](https://mahofmahof.github.io/stylus-shield/) and click **Run 15s Judge Demo**. See a modeled public swap receive **20 ETH instead of 30 ETH**, then follow salted commitments, uniform clearing, and the vault's **4 ETH cleared + 1 ETH refunded = 5 ETH escrowed** check. Click **Simulate buyer claim** to finish.
+2. **15–40s:** In the **Batch Clearing Simulator**, try **Buy Side Pro-Rata** → **Seal Batch** → **Reveal & Run Clearing**. Check the per-order fills and both asset ledgers. This browser-only lab adds a quote asset; the vault itself is ETH-only.
+3. **40–60s:** Open **Architecture & Verification** for the proof inventory, then adjust the **Gas & Compute Benchmark** slider. Gas figures are a model, not measured network results. No wallet or transactions are required.
 
 ## Architecture
 
@@ -22,8 +26,8 @@ StylusShield eliminates sandwich attacks and within-batch price stepping by seal
 │  • Commit-reveal phase machine  │  ├─ Deterministic pro-rata allocation    │
 │  • Native ETH escrow + refunds  │  └─ Solidity ABI-compatible entrypoints  │
 │  • On-chain conservation guard  │                                          │
-│    totalCleared + totalRefunded │  ~12x–18x lower compute gas vs pure EVM  │
-│      == totalEscrowed           │  on O(N log N) sorting + 256-bit math    │
+│    totalCleared + totalRefunded │  O(N log N) sorting and full-width       │
+│      == totalEscrowed           │  integer pro-rata arithmetic             │
 │  • Automatic Solidity fallback  │                                          │
 ├─────────────────────────────────┴──────────────────────────────────────────┤
 │  Lean 4 Formal Verification — formal/StylusShieldProof.lean (0 sorry)      │
@@ -36,19 +40,40 @@ StylusShield eliminates sandwich attacks and within-batch price stepping by seal
 
 | Directory | Purpose | Verification |
 |---|---|---|
-| `stylus/` | Pure-Rust, zero-dependency, `no_std`-friendly Arbitrum Stylus batch clearing engine (`clear_batch`, `verify_commitment`, `compute_settlement`, Keccak-256, 256-bit fixed-point math) | `cargo test` (**14 passed**) + `wasm32v1-none` release build |
-| `contracts/` | Solidity 0.8.24 commit–reveal escrow vault, `IStylusClearingEngine` bridge & adapter, on-chain conservation invariant & fallback clearing | `forge test -vv` (**30 passed**, including 3 fuzz tests × 256 runs) |
+| `stylus/` | Pure-Rust, zero-dependency, `no_std`-friendly Arbitrum Stylus batch clearing engine (`clear_batch`, `verify_commitment`, `compute_settlement`, Keccak-256, 256-bit fixed-point math) | `cargo test` (**18 tests**) + `wasm32v1-none` release build |
+| `contracts/` | Solidity 0.8.24 commit–reveal escrow vault, `IStylusClearingEngine` bridge & adapter, on-chain conservation invariant & fallback clearing | `forge test -vv` (30 tests, including 3 fuzz tests × 256 runs) |
 | `formal/` | Pure Lean 4 formal specification and proofs (no Mathlib, zero `sorry`, standard axioms only) | `lean formal/StylusShieldProof.lean` (**8 theorems verified**) |
-| `app/` | Interactive Vite + React MEV-shielded batch clearing simulator, Stylus vs EVM gas benchmark, and verification inspector (`base: '/stylus-shield/'`) | `npm run build` + `npm test` (**6 passed**) |
+| `app/` | Interactive Vite + React MEV-shielded batch clearing simulator, Stylus vs EVM gas benchmark, and verification inspector (`base: '/stylus-shield/'`) | `npm run build` + `npm test` (**8 tests**) |
+| `sdk/` | `@stylusshield/sdk`: zero-runtime-dependency TypeScript utilities for Rust-compatible simulation and commitment formatting | `npm test` (**8 tests**, including build) |
 | `.github/workflows/` | Continuous Integration (`ci.yml`) and GitHub Pages deployment (`pages.yml`) | Automated on push to `main` |
 
 ---
 
 ## Why Arbitrum Stylus?
 
-Uniform-price batch auctions require sorting revealed limit prices ($O(N \log N)$), sweeping cumulative buy demand and sell supply curves, and computing 256-bit pro-rata fills for oversubscribed sides. Executing this loop in pure EVM bytecode incurs high stack/memory overhead, whereas compiling the clearing core to WASM via **Arbitrum Stylus** (priced in ArbOS Ink at 10,000 ink per gas) reduces compute gas by roughly **12×–18×** for batches of 16–256 intents while remaining 100% ABI-interoperable with the Solidity escrow vault.
+The Rust engine sorts revealed limit prices and sweeps cumulative buy demand and sell supply in $O(N \log N)$, then applies exact pro-rata arithmetic with 256-bit intermediate products. Orders, prices, and aggregate escrow are `uint128` in the ABI. Stylus lets this code target WASM while the Solidity vault handles custody and calls the engine through an ABI adapter. The gas chart and SDK estimator are illustrative compute models; they do not measure end-to-end vault execution or include storage and L1 fees.
 
----
+## SDK Quickstart
+
+Build and pack locally with `cd sdk && npm ci && npm test && npm pack`, then install the resulting tarball in your consuming project. The example assumes a local install, not publication to npm. See [SDK documentation](sdk/README.md) for validation, commitment payloads, and the gas model.
+
+```ts
+import { WAD, simulateBatchClearing, checkConservation } from '@stylusshield/sdk';
+
+const result = simulateBatchClearing([
+  { isBuy: true, amount: 3n * WAD, limitPrice: 105n * WAD },
+  { isBuy: false, amount: 2n * WAD, limitPrice: 100n * WAD },
+]);
+console.log(result.clearingPrice / WAD); // 100n
+console.log(checkConservation(result)); // true: 4 cleared + 1 refunded = 5 escrowed
+```
+
+## Security Model, Assumptions & Limitations
+
+- **Commit–reveal:** A fresh high-entropy salt conceals the side and limit before reveal. Trader addresses, deposit amounts and timing are public. The preimage binds trader and batch, but not chain ID or vault address. Reveal is public; censorship, sequencer ordering, selective non-reveal, cross-batch MEV and manipulation elsewhere are outside the protection claim. Uniform pricing prevents price stepping **within** a settled batch, not all sandwich or MEV strategies.
+- **Escrow and trust:** The current vault is ETH-only and caps batches at 64 orders (the standalone Stylus ABI allows 256). Price determines matches, not an exchange rate for a second asset. Settling checks aggregate and per-order accounting; a claim withdraws fill plus refund once. Unrevealed or expired intents have cancellation paths. The owner creates batches and configures the engine; vault response checks do not independently prove an engine chose the optimal price and allocation. Risk remains from misconfiguration, unavailable settlement and unexpected gas costs.
+- **What is verified:** Lean 4 proves stated properties of a natural-number model (conservation, bounded pro-rata allocation, monotone curves, claim replay and expiry); it does not prove equivalence to Rust, Solidity or deployed bytecode. Foundry tests the vault, mock engine and adapter, with fuzz cases for conservation, the lifecycle and pro-rata bounds. Rust tests exercise matching, overflow, ABI and conservation against fixtures and a brute-force oracle; producing a WASM build is not proof of an activated Arbitrum deployment.
+- **Before production:** Deploy and activate on Arbitrum Sepolia and verify the adapter, fallback and claim flow end to end. Measure gas and failure behavior under live Arbitrum conditions, and require independent contract/engine audit and mainnet deployment verification before handling real funds. Neither the Pages demo nor these local checks establish an audited mainnet deployment.
 
 ## Verification & Quickstart
 
@@ -57,7 +82,7 @@ Uniform-price batch auctions require sorting revealed limit prices ($O(N \log N)
 cd stylus
 cargo test
 ```
-Verified test coverage (14 tests):
+Test coverage (18 tests):
 - Standard Ethereum Keccak-256 vectors (`""`, `"abc"`, rate boundaries)
 - Solidity-compatible commitment hashing & field binding
 - Uniform clearing price discovery & exact crossing
@@ -96,7 +121,7 @@ Verified theorems (**0 `sorry`**, standard axioms `[propext, Quot.sound]` only):
 ### 4. Interactive Frontend
 ```bash
 cd app
-npm install
+npm ci
 npm test
 npm run build
 ```
@@ -107,5 +132,5 @@ npm run build
 
 1. **Arbitrum Sepolia Stylus Activation:** Deploy the compiled Rust WASM clearing engine via `cargo stylus deploy` and wire `StylusShieldVault.setStylusEngine(...)` through `StylusClearingEngineAdapter`.
 2. **Multi-Asset ERC-20 & USDG Settlement:** Extend the native-ETH escrow accounting to arbitrary ERC-20 pairs (e.g., WETH/USDG, ARB/USDG) with Permit2 single-transaction commits.
-3. **Timeboost & Encrypted Mempool Integration:** Pair commit–reveal batches with Arbitrum Timeboost express-lane auctions and threshold-encrypted intent relays for zero-reveal-latency UX.
+3. **Timeboost & Encrypted Mempool Integration:** Pair commit–reveal batches with Arbitrum Timeboost express-lane auctions and threshold-encrypted intent relays to explore reveal latency and ordering risks.
 4. **Formal Extraction Audit:** Bridge the Lean 4 conservation proofs directly to bytecode-level equivalence checks for the Arbitrum One mainnet launch.

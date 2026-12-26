@@ -1,0 +1,13 @@
+{
+  "name": "@stylusshield/sdk",
+  "version": "0.1.0",
+  "description": "Dependency-free client utilities for StylusShield batch auctions",
+  "license": "MIT",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "tsc", "pretest": "npm run build", "test": "node --test", "prepack": "npm run build" },
+  "devDependencies": { "typescript": "5.9.3" }
+}

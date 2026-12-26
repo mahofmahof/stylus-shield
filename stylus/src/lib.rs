@@ -857,6 +857,63 @@ mod tests {
     }
 
     #[test]
+    fn max_price_sell_prorata_conserves_full_escrow() {
+        let max = u128::MAX;
+        let n = max / 3;
+        let matched = n + 2;
+        // Same remainder on the long sell side; first input wins even though
+        // the second seller offered a lower limit. The pro-rata products exceed u128.
+        let r = clear_batch(&[
+            order(false, n - 1, max),
+            order(false, n - 1, max - 1),
+            order(true, matched, max),
+        ])
+        .unwrap();
+        assert_eq!((r.clearing_price, r.matched_volume), (max, matched));
+        assert_eq!(r.settlements[0].filled, matched / 2 + 1);
+        assert_eq!(r.settlements[1].filled, matched / 2);
+        assert_eq!(r.settlements[2].filled, matched);
+        assert_eq!(r.total_cleared + r.total_refunded, max);
+        assert_eq!(
+            r.settlements.iter().map(|row| row.refunded).sum::<u128>(),
+            max - 2 * matched
+        );
+    }
+
+    #[test]
+    fn tighter_ineligible_buy_near_escrow_limit_is_fully_refunded() {
+        let max = u128::MAX;
+        let r = clear_batch(&[
+            order(true, max - 2, 0),
+            order(true, 1, 3),
+            order(false, 1, 2),
+        ])
+        .unwrap();
+        assert_eq!((r.clearing_price, r.matched_volume), (2, 1));
+        assert_eq!(
+            r.settlements[0],
+            OrderSettlement {
+                filled: 0,
+                refunded: max - 2
+            }
+        );
+        assert_eq!((r.total_cleared, r.total_refunded), (2, max - 2));
+    }
+
+    #[test]
+    fn noncrossing_limits_adjacent_at_max_price_do_not_trade() {
+        let max = u128::MAX;
+        let r = clear_batch(&[order(true, max - 1, max - 1), order(false, 1, max)]).unwrap();
+        assert_eq!(
+            (r.clearing_price, r.matched_volume, r.total_cleared),
+            (0, 0, 0)
+        );
+        assert_eq!(r.total_refunded, max);
+        assert_eq!(r.settlements[0].refunded, max - 1);
+        assert_eq!(r.settlements[1].refunded, 1);
+    }
+
+    #[test]
     fn fifty_random_batches_match_brute_force_and_conserve() {
         let mut state = 0x1719_927a_3502_2820u64;
         let mut next = || {
@@ -984,6 +1041,28 @@ mod tests {
             push_word(&mut data, n);
         }
         data
+    }
+
+    #[test]
+    fn abi_clear_batch_enforces_order_capacity() {
+        let encode = |count: u128| {
+            let mut words = vec![32, count];
+            for i in 0..count {
+                words.extend([i % 2, 1, 7]);
+            }
+            call(b"clearBatch((bool,uint128,uint128)[])", &words)
+        };
+        let r = decode_stylus_clearing_result(&abi::dispatch(&encode(256)).unwrap()).unwrap();
+        assert_eq!(
+            (r.matched_volume, r.total_cleared, r.total_refunded),
+            (128, 256, 0)
+        );
+        assert_eq!(r.settlements.len(), 256);
+        assert!(r
+            .settlements
+            .iter()
+            .all(|row| row.filled == 1 && row.refunded == 0));
+        assert_eq!(abi::dispatch(&encode(257)), Err(ClearingError::InvalidAbi));
     }
 
     #[test]

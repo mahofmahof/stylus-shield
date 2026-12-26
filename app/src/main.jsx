@@ -4,6 +4,7 @@ import { Activity, ArrowDownLeft, ArrowDownUp, ArrowRight, ArrowUpRight, BarChar
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import { benchmark, clearBatch, display, makeIntent, scenarios, verifyIntents } from './engine';
+import JudgeDemo from './JudgeDemo.jsx';
 import './style.css';
 
 const nf = new Intl.NumberFormat('en-US');
@@ -179,12 +180,15 @@ function Architecture() {
 }
 
 function App() {
+  const [demoRun, setDemoRun] = useState(0);
+  const startDemo = () => setDemoRun((run) => run + 1);
   return <div id="top"><header className="topbar"><div className="wide nav-inner"><Brand/><nav aria-label="Main navigation">{nav.map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}</nav><div className="network"><i className="dot"/> Arbitrum One <span>· SIMULATED</span></div></div></header>
     <main className="wide">
-      <section className="hero" aria-labelledby="hero-title"><ShieldArt/><div className="hero-content"><div className="hero-label eyebrow"><FlaskConical size={14}/> ARBITRUM STYLUS <span></span> INTERACTIVE LAB</div><h1 id="hero-title">Stylus<span>Shield</span></h1><p className="hero-copy">Arbitrum Stylus Rust + Solidity<br className="desktop-break"/> MEV-Shielded Batch Intent Clearing Engine</p><div className="hero-actions"><a className="primary" href="#simulator"><Zap size={16}/> Open Simulator <ArrowRight size={16}/></a><a className="secondary" href="#architecture">View Architecture <ArrowUpRight size={15}/></a></div></div><div className="hero-coordinate eyebrow" aria-hidden="true">FIG. 01 <span> / </span> INTENT SHIELD</div></section>
+      <section className="hero" aria-labelledby="hero-title"><ShieldArt/><div className="hero-content"><div className="hero-label eyebrow"><FlaskConical size={14}/> ARBITRUM STYLUS <span></span> INTERACTIVE LAB</div><h1 id="hero-title">Stylus<span>Shield</span></h1><p className="hero-copy">Protect trades from sandwiching: seal order terms, then clear the whole batch at one shared price on Arbitrum Stylus.</p><div className="hero-actions"><button type="button" className="primary" onClick={startDemo} aria-expanded={demoRun > 0}><Zap size={16}/> Run 15s Judge Demo <ArrowRight size={16}/></button><a className="secondary" href="#simulator">Open Simulator <ArrowDownUp size={15}/></a></div></div><div className="hero-coordinate eyebrow" aria-hidden="true">FIG. 01 <span> / </span> INTENT SHIELD</div></section>
+      {demoRun > 0 && <JudgeDemo key={demoRun} onReplay={startDemo}/>}
       <div className="status-grid" aria-label="Architecture and verification status">
-        <Status icon={Cpu} title="Arbitrum Stylus" detail="Rust engine · 14/14 tests passed" verified/>
-        <Status icon={FlaskConical} title="Foundry Fuzzing" detail="30/30 tests · 256-run fuzz" verified/>
+        <Status icon={Cpu} title="Arbitrum Stylus" detail="Rust engine · native & WASM" verified/>
+        <Status icon={FlaskConical} title="Foundry Fuzzing" detail="Vault tests · 256-run fuzz" verified/>
         <Status icon={Terminal} title="Lean 4 Formal Proofs" detail="8 theorems · 0 sorry" verified/>
         <Status icon={ShieldCheck} title="Uniform-Price" detail="MEV protection model" verified/>
       </div>
