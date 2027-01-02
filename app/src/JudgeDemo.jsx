@@ -39,7 +39,7 @@ export default function JudgeDemo({ onReplay }) {
 
   function show(index) { setPlaying(false); setStep(index); }
   return <section id="judge-demo" className="card judge-demo" aria-labelledby="judge-demo-title">
-    <div className="judge-header"><h2 id="judge-demo-title" tabIndex={-1} ref={heading}>15-second judge demo</h2><span className="tag">BROWSER SIMULATION</span></div>
+    <div className="judge-header"><h2 id="judge-demo-title" tabIndex={-1} ref={heading}>Interactive batch walkthrough</h2><span className="tag">BROWSER SIMULATION</span></div>
     <ol className="judge-steps" aria-label="Walkthrough steps">
       {titles.map((title, i) => <li key={title}><button type="button" onClick={() => show(i)} aria-current={step === i ? 'step' : undefined}>{i + 1}. {title}</button></li>)}
     </ol>
